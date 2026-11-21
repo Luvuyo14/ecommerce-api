@@ -7,6 +7,11 @@ const {
   updateStock,
   deleteProduct,
 } = require('../controllers/admin.products.controller');
+const {
+  listAllOrders,
+  getAnyOrder,
+  listAllPayments,
+} = require('../controllers/admin.orders.controller');
 
 const router = express.Router();
 
@@ -25,5 +30,10 @@ router.post('/products', createProduct);           // add a product
 router.patch('/products/:id', updateProduct);      // change details
 router.patch('/products/:id/stock', updateStock);  // set or adjust stock
 router.delete('/products/:id', deleteProduct);     // hide a product
+
+// Orders and payments (read-only)
+router.get('/orders', listAllOrders);              // every customer's orders
+router.get('/orders/:id', getAnyOrder);            // one order in full detail
+router.get('/payments', listAllPayments);          // every payment attempt
 
 module.exports = router;

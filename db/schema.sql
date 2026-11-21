@@ -70,3 +70,8 @@ CREATE TABLE IF NOT EXISTS payments (
 
 -- Makes "show me the payments for this order" fast
 CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments (order_id);
+
+-- Indexes for the admin screens: filtering by status and finding low stock
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
+CREATE INDEX IF NOT EXISTS idx_payments_status ON payments (status);
+CREATE INDEX IF NOT EXISTS idx_products_stock ON products (stock);
