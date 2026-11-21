@@ -12,6 +12,11 @@ const {
   getAnyOrder,
   listAllPayments,
 } = require('../controllers/admin.orders.controller');
+const {
+  lowStock,
+  stats,
+  listUsers,
+} = require('../controllers/admin.reports.controller');
 
 const router = express.Router();
 
@@ -35,5 +40,10 @@ router.delete('/products/:id', deleteProduct);     // hide a product
 router.get('/orders', listAllOrders);              // every customer's orders
 router.get('/orders/:id', getAnyOrder);            // one order in full detail
 router.get('/payments', listAllPayments);          // every payment attempt
+
+// Inventory and reports (read-only)
+router.get('/inventory/low-stock', lowStock);      // products running out
+router.get('/stats', stats);                       // the dashboard numbers
+router.get('/users', listUsers);                   // customers and what they spent
 
 module.exports = router;
