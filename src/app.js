@@ -2,13 +2,24 @@ const express = require('express');
 const pool = require('./config/db');
 const { authenticate } = require('./middleware/auth');
 const { checkout } = require('./controllers/orders.controller');
+const { paystackWebhook } = require('./controllers/webhooks.controller');
 const authRoutes = require('./routes/auth.routes');
 const adminRoutes = require('./routes/admin.routes');
 const productRoutes = require('./routes/products.routes');
 const cartRoutes = require('./routes/cart.routes');
 const orderRoutes = require('./routes/orders.routes');
+const paymentRoutes = require('./routes/payments.routes');
 
 const app = express();
+
+// The Paystack webhook MUST come before express.json().
+// The signature is computed over the exact bytes Paystack sent, and express.json()
+// would turn them into an object and lose them. express.raw() keeps the raw bytes.
+app.post(
+  '/webhooks/paystack',
+  express.raw({ type: 'application/json' }),
+  paystackWebhook
+);
 
 // Lets the server understand JSON sent to it
 app.use(express.json());
@@ -48,6 +59,9 @@ app.post('/checkout', authenticate, checkout);
 
 // Everything in orders.routes.js starts with /orders (logged-in users only)
 app.use('/orders', orderRoutes);
+
+// Everything in payments.routes.js starts with /payments (logged-in users only)
+app.use('/payments', paymentRoutes);
 
 // Safety net 1: no route matched, so answer with JSON instead of an HTML page
 app.use((req, res) => {
