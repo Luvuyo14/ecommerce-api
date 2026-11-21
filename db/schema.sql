@@ -55,3 +55,18 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity         INTEGER NOT NULL CHECK (quantity >= 1),
   UNIQUE (order_id, product_id)
 );
+
+-- Payments: one row per attempt to pay for an order
+CREATE TABLE IF NOT EXISTS payments (
+  id           SERIAL PRIMARY KEY,
+  order_id     INTEGER NOT NULL REFERENCES orders(id),
+  reference    VARCHAR(100) UNIQUE NOT NULL,
+  amount_cents BIGINT NOT NULL CHECK (amount_cents > 0),
+  status       VARCHAR(20) NOT NULL DEFAULT 'initiated'
+               CHECK (status IN ('initiated', 'success', 'failed', 'needs_refund')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Makes "show me the payments for this order" fast
+CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments (order_id);
