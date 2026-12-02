@@ -1,5 +1,8 @@
 const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
 const pool = require('./config/db');
+const { generalLimiter } = require('./middleware/rateLimit');
 const { authenticate } = require('./middleware/auth');
 const { checkout } = require('./controllers/orders.controller');
 const { paystackWebhook } = require('./controllers/webhooks.controller');
@@ -10,19 +13,38 @@ const cartRoutes = require('./routes/cart.routes');
 const orderRoutes = require('./routes/orders.routes');
 const paymentRoutes = require('./routes/payments.routes');
 
+// The websites allowed to call this API from a browser, from .env:
+// CORS_ORIGINS=http://localhost:5173,https://myshop.example
+// Empty means "no website", which is the safe default. Postman is not affected.
+const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const app = express();
 
-// The Paystack webhook MUST come before express.json().
-// The signature is computed over the exact bytes Paystack sent, and express.json()
-// would turn them into an object and lose them. express.raw() keeps the raw bytes.
+// The Paystack webhook comes FIRST and alone:
+//  - it needs the raw body for the signature check (so before express.json()),
+//  - it is called by Paystack's servers, not by browsers, so no CORS,
+//  - it is protected by its signature, so the request counter must not block Paystack.
 app.post(
   '/webhooks/paystack',
   express.raw({ type: 'application/json' }),
   paystackWebhook
 );
 
-// Lets the server understand JSON sent to it
-app.use(express.json());
+// Security headers on every answer
+app.use(helmet());
+
+// CORS before the limiter, so even a "429 Too Many Requests" answer carries the CORS
+// headers and a browser app can read it. "origin: false" means no website is allowed.
+app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : false }));
+
+// Count requests per address
+app.use(generalLimiter);
+
+// Lets the server understand JSON sent to it, but nothing bigger than 10 KB
+app.use(express.json({ limit: '10kb' }));
 
 // Health check: "Are you alive? Can you reach the database?"
 app.get('/health', async (req, res) => {
@@ -74,6 +96,11 @@ app.use((err, req, res, next) => {
   // Broken JSON in the request body, for example a missing quote
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'The request body is not valid JSON.' });
+  }
+
+  // A body bigger than our 10 KB limit
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'The request body is too large.' });
   }
 
   console.error('Unexpected error:', err.message);
