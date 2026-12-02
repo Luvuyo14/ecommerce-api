@@ -1,8 +1,9 @@
 const pool = require('../config/db');
+const { parsePositiveInt, parseId, serverError } = require('../utils/helpers');
 
 const DEFAULT_LIMIT = 10;          // products per page if the admin doesn't say
 const MAX_LIMIT = 50;              // never send more than this in one go
-const MAX_ID = 2147483647;         // the biggest number PostgreSQL's SERIAL can hold
+
 const MAX_PRICE_CENTS = 100000000; // 1,000,000.00: a sensible upper limit
 const MAX_STOCK = 1000000;         // a sensible upper limit for stock
 
@@ -12,17 +13,6 @@ const COLUMNS =
 
 // ---------- small helpers ----------
 
-// Turns "2" into 2. If it's missing, not a number or below 1, use the fallback.
-function parsePositiveInt(value, fallback) {
-  const number = Number.parseInt(value, 10);
-  return Number.isInteger(number) && number > 0 ? number : fallback;
-}
-
-// Turns the :id from the web address into a safe number, or null if it is not valid.
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id >= 1 && id <= MAX_ID ? id : null;
-}
 
 // Each checker returns an error message, or null when the value is fine.
 function checkName(value) {
@@ -60,12 +50,6 @@ function checkActive(value) {
   return null;
 }
 
-function serverError(res, label, error) {
-  console.error(`${label}:`, error.message);
-  return res
-    .status(500)
-    .json({ message: 'Something went wrong. Please try again later.' });
-}
 
 // ---------- the doors ----------
 

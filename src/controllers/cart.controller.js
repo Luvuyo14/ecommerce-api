@@ -1,25 +1,10 @@
 const pool = require('../config/db');
+const { parseId, serverError } = require('../utils/helpers');
 
-const MAX_ID = 2147483647;  // the biggest number PostgreSQL's SERIAL can hold
-const MAX_PER_ITEM = 99;    // the most of one product you can have in a cart
-
-// ---------- small helpers ----------
-
-// Turns a value into a safe id number, or null if it is not valid.
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id >= 1 && id <= MAX_ID ? id : null;
-}
+const MAX_PER_ITEM = 99; // the most of one product you can have in a cart
 
 function isValidQuantity(value) {
   return Number.isInteger(value) && value >= 1 && value <= MAX_PER_ITEM;
-}
-
-function serverError(res, label, error) {
-  console.error(`${label}:`, error.message);
-  return res
-    .status(500)
-    .json({ message: 'Something went wrong. Please try again later.' });
 }
 
 // Builds the cart for one user: every line, its total and the grand total.

@@ -1,27 +1,8 @@
 const pool = require('../config/db');
+const { parsePositiveInt, parseId, serverError } = require('../utils/helpers');
 
 const DEFAULT_LIMIT = 10;   // orders per page if the customer doesn't say
 const MAX_LIMIT = 50;       // never send more than this in one go
-const MAX_ID = 2147483647;  // the biggest number PostgreSQL's SERIAL can hold
-
-// ---------- small helpers ----------
-
-function parsePositiveInt(value, fallback) {
-  const number = Number.parseInt(value, 10);
-  return Number.isInteger(number) && number > 0 ? number : fallback;
-}
-
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id >= 1 && id <= MAX_ID ? id : null;
-}
-
-function serverError(res, label, error) {
-  console.error(`${label}:`, error.message);
-  return res
-    .status(500)
-    .json({ message: 'Something went wrong. Please try again later.' });
-}
 
 // Loads one order (with its items) that belongs to this user.
 // "db" is either the normal pool, or a transaction's own connection.

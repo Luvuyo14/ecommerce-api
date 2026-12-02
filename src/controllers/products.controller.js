@@ -1,14 +1,8 @@
 const pool = require('../config/db');
+const { parsePositiveInt, MAX_ID } = require('../utils/helpers');
 
 const DEFAULT_LIMIT = 10; // products per page if the customer doesn't say
 const MAX_LIMIT = 50;     // never send more than this in one go
-const MAX_ID = 2147483647; // the biggest number PostgreSQL's SERIAL can hold
-
-// Turns "2" into 2. If it's missing, not a number or below 1, use the fallback.
-function parsePositiveInt(value, fallback) {
-  const number = Number.parseInt(value, 10);
-  return Number.isInteger(number) && number > 0 ? number : fallback;
-}
 
 // GET /products?search=mouse&page=1&limit=10
 async function listProducts(req, res) {

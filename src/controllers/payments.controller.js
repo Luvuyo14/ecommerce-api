@@ -6,23 +6,13 @@ const {
   verifyTransaction,
 } = require('../services/paystack');
 const { settlePayment } = require('../services/payments');
+const { parseId, serverError } = require('../utils/helpers');
 
-const MAX_ID = 2147483647; // the biggest number PostgreSQL's SERIAL can hold
+
 
 // Paystack only allows letters, digits, dash, dot and equals in a reference
 const REFERENCE_PATTERN = /^[A-Za-z0-9.=-]{1,100}$/;
 
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id >= 1 && id <= MAX_ID ? id : null;
-}
-
-function serverError(res, label, error) {
-  console.error(`${label}:`, error.message);
-  return res
-    .status(500)
-    .json({ message: 'Something went wrong. Please try again later.' });
-}
 
 const NOT_CONFIGURED = { message: 'Payments are not configured yet.' };
 

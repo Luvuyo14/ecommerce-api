@@ -34,4 +34,11 @@ function serverError(res, label, error) {
     .json({ message: 'Something went wrong. Please try again later.' });
 }
 
-module.exports = { parsePositiveInt, parseId, getPagination, pageInfo, serverError };
+module.exports = {
+  MAX_ID,
+  parsePositiveInt,
+  parseId,
+  getPagination,
+  pageInfo,
+  serverError,
+};
