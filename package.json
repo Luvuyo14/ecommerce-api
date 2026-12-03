@@ -1,19 +1,29 @@
 {
  "name": "ecommerce-api",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js","scripts": {
+ "version": "1.0.0",
+"description": "E-commerce API with JWT authentication, a shopping cart and Paystack payments",
+"main": "src/server.js",
+ "scripts": {
   "start": "node src/server.js",
   "dev": "node --watch src/server.js",
   "test": "node --env-file=.env.test --test --test-concurrency=1 \"tests/**/*.test.js\""
-},
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "dependencies": {
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "pg": "^8.23.1"
-  }
+ },
+ "keywords": [],
+ "author": "",
+ "license": "ISC",
+ "type": "commonjs",
+ "dependencies": {
+  "bcryptjs": "^3.0.3",
+  "cors": "^2.8.6",
+  "dotenv": "^18.0.10",
+  "express": "^5.3.0",
+  "express-rate-limit": "^8.7.5",
+  "helmet": "^8.3.0",
+  "jsonwebtoken": "^9.0.3",
+  "pg": "^8.23.1",
+  "swagger-ui-express": "^5.0.1"
+ },
+ "devDependencies": {
+  "supertest": "^7.3.2"
+ }
 }
