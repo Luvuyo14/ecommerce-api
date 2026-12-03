@@ -25,6 +25,14 @@ const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
 
 const app = express();
 
+// Behind a hosting service's proxy, every request seems to come from the proxy itself.
+// TRUST_PROXY=1 tells Express to read the visitor's real address from the proxy's header,
+// so the rate limiter counts each visitor separately. Leave it empty on your own computer.
+const trustProxy = Number.parseInt(process.env.TRUST_PROXY ?? '', 10);
+if (Number.isInteger(trustProxy) && trustProxy > 0) {
+  app.set('trust proxy', trustProxy);
+}
+
 // The Paystack webhook comes FIRST and alone:
 //  - it needs the raw body for the signature check (so before express.json()),
 //  - it is called by Paystack's servers, not by browsers, so no CORS,
