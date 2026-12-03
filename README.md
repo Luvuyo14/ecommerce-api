@@ -2,6 +2,19 @@
 
 [![CI](https://github.com/Luvuyo14/ecommerce-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Luvuyo14/ecommerce-api/actions/workflows/ci.yml)
 
+**Live demo:** <https://ecommerce-api-1-z86a.onrender.com/docs>
+
+> The demo runs on a free plan, so the first request after a quiet period can take about a minute while the server wakes up. Payments use Paystack **test mode**, so no real money moves.
+
+### Try it in two minutes
+
+1. Open the live docs link above.
+2. **POST /auth/signup** to create an account, then **POST /auth/login** and copy the `token`.
+3. Click **Authorize** and paste the token.
+4. **GET /products**, then **POST /cart/items** with a `product_id`, then **POST /checkout**.
+5. **POST /orders/{id}/pay**, open the `authorization_url` and pay with the Paystack test card `4084 0840 8408 4081` (CVV `408`, any future expiry).
+6. **GET /payments/verify/{reference}**. The order is now `paid`.
+
 A REST API for an online shop: accounts, products, a shopping cart, checkout, payments with Paystack and an admin side. Built step by step as a learning project.
 
 **Live documentation:** start the server and open <http://localhost:3000/docs>.
