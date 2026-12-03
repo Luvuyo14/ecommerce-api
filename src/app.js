@@ -1,6 +1,8 @@
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
+const swaggerUi = require('swagger-ui-express');
+const openapi = require('../docs/openapi');
 const pool = require('./config/db');
 const { generalLimiter } = require('./middleware/rateLimit');
 const { authenticate } = require('./middleware/auth');
@@ -32,6 +34,22 @@ app.post(
   express.raw({ type: 'application/json' }),
   paystackWebhook
 );
+
+// The API documentation page. Turn it off with DOCS_ENABLED=false in .env.
+// It sits ABOVE helmet() on purpose: Swagger UI brings its own scripts and styles, and
+// helmet's strict default rules for pages could stop them from loading. This page only
+// shows documentation and holds no secrets.
+if (process.env.DOCS_ENABLED !== 'false') {
+  app.get('/docs.json', (req, res) => res.json(openapi));
+  app.use(
+    '/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, {
+      customSiteTitle: 'E-Commerce API docs',
+      swaggerOptions: { validatorUrl: null }, // do not call an outside "validator" website
+    })
+  );
+}
 
 // Security headers on every answer
 app.use(helmet());
@@ -109,4 +127,4 @@ app.use((err, req, res, next) => {
     .json({ message: 'Something went wrong. Please try again later.' });
 });
 
-module.exports = app; 
+module.exports = app;
