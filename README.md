@@ -1,5 +1,7 @@
 # E-Commerce API
 
+[![CI](https://github.com/Luvuyo14/ecommerce-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Luvuyo14/ecommerce-api/actions/workflows/ci.yml)
+
 A REST API for an online shop: accounts, products, a shopping cart, checkout, payments with Paystack and an admin side. Built step by step as a learning project.
 
 **Live documentation:** start the server and open <http://localhost:3000/docs>.
