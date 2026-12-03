@@ -1,0 +1,69 @@
+name: CI
+
+# Run the tests on every push to main, and on every pull request
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The tests only need to read the code, so we give the job no extra permissions
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # A temporary PostgreSQL database that lives only while the job runs
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecommerce_test
+        ports:
+          - 5432:5432
+        # Wait until the database is ready before the steps start
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+
+      # "npm ci" installs exactly what package-lock.json says, and fails if
+      # package.json and package-lock.json disagree. That is what we want in CI.
+      - name: Install packages
+        run: npm ci
+
+      # .env.test is not on GitHub (it is ignored), so we create it here.
+      # These values are fake and only live on this temporary machine.
+      - name: Create the test settings
+        run: |
+          cat > .env.test <<'EOF'
+          PORT=3001
+          DB_HOST=localhost
+          DB_PORT=5432
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          DB_NAME=ecommerce_test
+          JWT_SECRET=a_secret_that_is_only_used_in_tests
+          JWT_EXPIRES_IN=1d
+          PAYSTACK_SECRET_KEY=sk_test_fake_key_used_only_in_automated_tests
+          PAYSTACK_CALLBACK_URL=
+          CORS_ORIGINS=http://localhost:5173
+          RATE_LIMIT_DISABLED=true
+          EOF
+
+      - name: Run the tests
+        run: npm test
