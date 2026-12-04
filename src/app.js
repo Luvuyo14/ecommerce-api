@@ -90,6 +90,14 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// The front door: visitors who open just the address land on the documentation page.
+app.get('/', (req, res) => {
+  if (process.env.DOCS_ENABLED !== 'false') {
+    return res.redirect('/docs');
+  }
+  res.json({ message: 'E-Commerce API. See the README for how to use it.' });
+});
+
 // Everything in auth.routes.js starts with /auth
 app.use('/auth', authRoutes);
 

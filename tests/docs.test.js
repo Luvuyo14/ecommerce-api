@@ -81,6 +81,12 @@ describe('API documentation', () => {
     assert.match(res.headers['content-type'], /html/);
   });
 
+    it('sends visitors from the front page to the docs', async () => {
+    const res = await request(app).get('/');
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.location, '/docs');
+  });
+
   it('documents exactly the doors we expect', () => {
     assert.deepEqual([...documented].sort(), [...expected].sort());
   });
