@@ -4,6 +4,8 @@
 
 **Live demo:** <https://ecommerce-api-1-z86a.onrender.com/docs>
 
+**Frontend:** [ecommerce-web](https://github.com/Luvuyo14/ecommerce-web) is a small shop that uses this API. Live at <https://luvuyo14.github.io/ecommerce-web/>.
+
 > The demo runs on a free plan, so the first request after a quiet period can take about a minute while the server wakes up. Payments use Paystack **test mode**, so no real money moves.
 
 ### Try it in two minutes
