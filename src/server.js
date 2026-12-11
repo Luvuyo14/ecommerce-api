@@ -37,11 +37,11 @@ app.listen(PORT, () => {
 
   // Which settings were found? Names only, never the values.
   const found = (name) => (process.env[name] ? 'yes' : 'NO');
-  console.log(
+    console.log(
     `Settings found: DATABASE_URL=${found('DATABASE_URL')}, JWT_SECRET=${found('JWT_SECRET')}, ` +
-      `PAYSTACK_SECRET_KEY=${found('PAYSTACK_SECRET_KEY')}, TRUST_PROXY=${found('TRUST_PROXY')}`
+      `PAYSTACK_SECRET_KEY=${found('PAYSTACK_SECRET_KEY')}, ` +
+      `PAYSTACK_CALLBACK_URL=${found('PAYSTACK_CALLBACK_URL')}, TRUST_PROXY=${found('TRUST_PROXY')}`
   );
-
   // Does the database answer? Only the error code is printed, never the address.
   pool
     .query('SELECT 1')
