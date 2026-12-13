@@ -75,3 +75,10 @@ CREATE INDEX IF NOT EXISTS idx_payments_order_id ON payments (order_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON payments (status);
 CREATE INDEX IF NOT EXISTS idx_products_stock ON products (stock);
+
+-- Why an order was cancelled: the customer did it, or it expired unpaid (Iteration 8)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(20)
+  CHECK (cancel_reason IN ('customer', 'expired'));
+
+-- Makes "find the old unpaid orders" fast: only pending orders are in this index
+CREATE INDEX IF NOT EXISTS idx_orders_pending_created ON orders (created_at) WHERE status = 'pending';

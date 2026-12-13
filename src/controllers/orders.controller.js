@@ -1,15 +1,17 @@
 const pool = require('../config/db');
 const { parsePositiveInt, parseId, serverError } = require('../utils/helpers');
+const { ORDER_EXPIRY_MS } = require('../config/orders');
+const { expireStaleOrders } = require('../services/expiry');
 
-const DEFAULT_LIMIT = 10;   // orders per page if the customer doesn't say
-const MAX_LIMIT = 50;       // never send more than this in one go
+const DEFAULT_LIMIT = 10; // orders per page if the customer doesn't say
+const MAX_LIMIT = 50; // never send more than this in one go
 
 // Loads one order (with its items) that belongs to this user.
 // "db" is either the normal pool, or a transaction's own connection.
 async function loadOrder(userId, orderId, db = pool) {
   // "AND user_id = $2" is the ownership rule: you only ever see YOUR orders.
   const orderResult = await db.query(
-    `SELECT id, status, total_cents, created_at, updated_at
+    `SELECT id, status, total_cents, cancel_reason, created_at, updated_at
      FROM orders
      WHERE id = $1 AND user_id = $2`,
     [orderId, userId]
@@ -27,6 +29,11 @@ async function loadOrder(userId, orderId, db = pool) {
 
   return {
     ...order,
+    // When an unpaid order will be cancelled (unless a payment is in progress). Empty once it is no longer pending.
+    expires_at:
+      order.status === 'pending'
+        ? new Date(order.created_at.getTime() + ORDER_EXPIRY_MS).toISOString()
+        : null,
     items: itemsResult.rows.map((item) => ({
       ...item,
       line_total_cents: item.unit_price_cents * item.quantity,
@@ -47,6 +54,14 @@ async function safeRollback(client) {
 
 // POST /checkout  → turn my cart into an order
 async function checkout(req, res) {
+  // First give back the items of orders that expired unpaid, so that stock they were holding
+  // is available even if the background job has not run yet (for example just after waking up).
+  try {
+    await expireStaleOrders();
+  } catch (error) {
+    console.error('Expiry sweep before checkout failed:', error.message || error.code || error);
+  }
+
   // A transaction must use ONE connection from start to finish,
   // so we borrow a connection ("client") instead of using pool.query.
   const client = await pool.connect();
@@ -245,8 +260,10 @@ async function cancelOrder(req, res) {
       );
     }
 
+    // Remember WHY it was cancelled: the customer did it (an expired order says "expired")
     await client.query(
-      `UPDATE orders SET status = 'cancelled', updated_at = NOW()
+      `UPDATE orders
+       SET status = 'cancelled', cancel_reason = 'customer', updated_at = NOW()
        WHERE id = $1`,
       [orderId]
     );
