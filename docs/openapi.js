@@ -657,10 +657,21 @@ const components = {
       quantity: int,
       line_total_cents: int,
     }),
-    Order: object({
+        Order: object({
       id: int,
       status: orderStatus,
       total_cents: int,
+      cancel_reason: {
+        type: 'string',
+        enum: ['customer', 'expired'],
+        nullable: true,
+        description: 'Why a cancelled order was cancelled. Empty for other statuses.',
+      },
+      expires_at: {
+        ...date,
+        nullable: true,
+        description: 'For a pending order: when it is cancelled if it is still unpaid. Empty otherwise.',
+      },
       created_at: date,
       updated_at: date,
       items: { type: 'array', items: ref('OrderItem') },
