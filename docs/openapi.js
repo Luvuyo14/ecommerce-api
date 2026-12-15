@@ -57,6 +57,7 @@ const FAILURE_NAMES = {
   403: 'Forbidden',
   404: 'NotFound',
   409: 'Conflict',
+  422: 'Unprocessable',
   429: 'TooManyRequests',
   500: 'ServerError',
 };
@@ -248,17 +249,20 @@ const paths = {
       summary: 'Turn my cart into an order',
       description:
         'Runs as one all-or-nothing step: prices are frozen, stock is taken off the shelf and ' +
-        'the cart is emptied. The new order is "pending" until it is paid. ' +
-        'If some items cannot be bought, nothing changes and the problems are listed.',
+        'the cart is emptied. The new order is "pending" until it is paid, and is cancelled ' +
+        'automatically if it is still unpaid after the expiry time. ' +
+        'If some items cannot be bought, nothing changes and the problems are listed. ' +
+        'Send an Idempotency-Key so that repeating the request cannot create a second order.',
       access: 'user',
+      parameters: [param('IdempotencyKey')],
       success: {
         201: orderAnswer('The new pending order'),
         409: answer(
-          'Some items in the cart cannot be bought right now',
+          'Some items in the cart cannot be bought right now (or the Idempotency-Key is still being processed)',
           withMessage({ problems: { type: 'array', items: text } })
         ),
       },
-      errors: [400],
+      errors: [400, 422],
     }),
   },
   '/orders': {
@@ -568,6 +572,18 @@ const components = {
       schema: { ...int, minimum: 1 },
       description: 'The id number',
     },
+
+    IdempotencyKey: {
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: false,
+      schema: { type: 'string', minLength: 8, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$' },
+      description:
+        'Optional but recommended. A random value (a UUID works well) chosen for ONE intention. ' +
+        'Repeating the request with the same key gives back the same answer and does not repeat the work. ' +
+        'Keys belong to your account and are remembered for 24 hours. ' +
+        'The same key with a different request gets 422.',
+    },
     ProductId: {
       name: 'productId',
       in: 'path',
@@ -606,6 +622,8 @@ const components = {
     Conflict: failureAnswer('The request is fine, but it would break a rule, for example stock.'),
     TooManyRequests: failureAnswer('Too many requests from this address. Wait and try again.'),
     ServerError: failureAnswer('Something went wrong on our side.'),
+    Unprocessable: failureAnswer('The request was understood but cannot be done, for example an Idempotency-Key that was already used for a different request.'),
+
   },
 
   schemas: {
