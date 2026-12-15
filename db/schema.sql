@@ -82,3 +82,24 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason VARCHAR(20)
 
 -- Makes "find the old unpaid orders" fast: only pending orders are in this index
 CREATE INDEX IF NOT EXISTS idx_orders_pending_created ON orders (created_at) WHERE status = 'pending';
+
+-- Idempotency keys (Iteration 8): remember the answer to a request,
+-- so that repeating the same request changes nothing twice
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  id              SERIAL PRIMARY KEY,
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  idempotency_key VARCHAR(100) NOT NULL,
+  method          VARCHAR(10) NOT NULL,
+  path            VARCHAR(200) NOT NULL,
+  request_hash    CHAR(64) NOT NULL,
+  status          VARCHAR(20) NOT NULL DEFAULT 'in_progress'
+                  CHECK (status IN ('in_progress', 'completed')),
+  response_status INTEGER,
+  response_body   JSONB,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at    TIMESTAMPTZ,
+  UNIQUE (user_id, idempotency_key)
+);
+
+-- Makes "delete the old keys" fast
+CREATE INDEX IF NOT EXISTS idx_idempotency_created ON idempotency_keys (created_at);

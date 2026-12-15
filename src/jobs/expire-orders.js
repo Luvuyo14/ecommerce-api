@@ -1,4 +1,5 @@
 const { expireStaleOrders, BATCH_SIZE } = require('../services/expiry');
+const { deleteOldKeys } = require('../services/idempotency');
 
 const INTERVAL_MS = 60 * 1000; // once a minute
 
@@ -22,6 +23,12 @@ function startExpiryJob() {
 
       if (total > 0) {
         console.log(`Expired ${total} unpaid order(s) and returned their stock.`);
+      }
+
+      // Idempotency keys are only remembered for 24 hours
+      const removed = await deleteOldKeys();
+      if (removed > 0) {
+        console.log(`Removed ${removed} old idempotency record(s).`);
       }
     } catch (error) {
       console.error('Expiry job error:', error.message || error.code || error);

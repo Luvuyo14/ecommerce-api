@@ -6,6 +6,7 @@ const openapi = require('../docs/openapi');
 const pool = require('./config/db');
 const { generalLimiter } = require('./middleware/rateLimit');
 const { authenticate } = require('./middleware/auth');
+const { idempotent } = require('./middleware/idempotency');
 const { checkout } = require('./controllers/orders.controller');
 const { paystackWebhook } = require('./controllers/webhooks.controller');
 const authRoutes = require('./routes/auth.routes');
@@ -111,7 +112,7 @@ app.use('/products', productRoutes);
 app.use('/cart', cartRoutes);
 
 // Checkout: turn my cart into an order (logged-in users only)
-app.post('/checkout', authenticate, checkout);
+app.post('/checkout', authenticate, idempotent, checkout);
 
 // Everything in orders.routes.js starts with /orders (logged-in users only)
 app.use('/orders', orderRoutes);
