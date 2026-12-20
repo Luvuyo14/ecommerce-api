@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
+const { sendError } = require('../utils/errors');
 
 // The bouncer: checks the wristband (JWT) on every protected request.
 async function authenticate(req, res, next) {
@@ -9,7 +10,7 @@ async function authenticate(req, res, next) {
     const [scheme, token] = header.split(' ');
 
     if (scheme !== 'Bearer' || !token) {
-      return res.status(401).json({ message: 'Please log in first.' });
+      return sendError(res, 'AUTH_REQUIRED', 'Please log in first.');
     }
 
     // 2. Check the stamp and the expiry date.
@@ -21,17 +22,15 @@ async function authenticate(req, res, next) {
         algorithms: ['HS256'],
       });
     } catch (error) {
-      const message =
-        error.name === 'TokenExpiredError'
-          ? 'Your session has expired. Please log in again.'
-          : 'Invalid token.';
-      return res.status(401).json({ message });
+      return error.name === 'TokenExpiredError'
+        ? sendError(res, 'TOKEN_EXPIRED', 'Your session has expired. Please log in again.')
+        : sendError(res, 'INVALID_TOKEN', 'Invalid token.');
     }
 
     // 3. The wristband says who it belongs to (sub = user id)
     const userId = Number(payload.sub);
     if (!Number.isInteger(userId)) {
-      return res.status(401).json({ message: 'Invalid token.' });
+      return sendError(res, 'INVALID_TOKEN', 'Invalid token.');
     }
 
     // 4. Look the person up in the guest book.
@@ -44,9 +43,7 @@ async function authenticate(req, res, next) {
     const user = result.rows[0];
 
     if (!user) {
-      return res
-        .status(401)
-        .json({ message: 'This account no longer exists.' });
+      return sendError(res, 'ACCOUNT_NOT_FOUND', 'This account no longer exists.');
     }
 
     // 5. Attach the person to the request, so later code knows who is asking.
@@ -54,16 +51,14 @@ async function authenticate(req, res, next) {
     next(); // "You may pass."
   } catch (error) {
     console.error('Auth error:', error.message);
-    return res
-      .status(500)
-      .json({ message: 'Something went wrong. Please try again later.' });
+    return sendError(res, 'INTERNAL_ERROR', 'Something went wrong. Please try again later.');
   }
 }
 
 // The VIP bouncer: must run AFTER authenticate.
 function requireAdmin(req, res, next) {
   if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({ message: 'Admins only.' });
+    return sendError(res, 'ADMIN_ONLY', 'Admins only.');
   }
   next();
 }

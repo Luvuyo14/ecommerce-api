@@ -5,8 +5,10 @@ const swaggerUi = require('swagger-ui-express');
 const openapi = require('../docs/openapi');
 const pool = require('./config/db');
 const { generalLimiter } = require('./middleware/rateLimit');
+const { errorShape } = require('./middleware/errorShape');
 const { authenticate } = require('./middleware/auth');
 const { idempotent } = require('./middleware/idempotency');
+const { sendError } = require('./utils/errors');
 const { checkout } = require('./controllers/orders.controller');
 const { paystackWebhook } = require('./controllers/webhooks.controller');
 const authRoutes = require('./routes/auth.routes');
@@ -33,6 +35,10 @@ const trustProxy = Number.parseInt(process.env.TRUST_PROXY ?? '', 10);
 if (Number.isInteger(trustProxy) && trustProxy > 0) {
   app.set('trust proxy', trustProxy);
 }
+
+// Every error answer gets a "code" (see src/utils/errors.js).
+// It comes first, so it also covers the webhook, the rate limiter and the safety nets below.
+app.use(errorShape);
 
 // The Paystack webhook comes FIRST and alone:
 //  - it needs the raw body for the signature check (so before express.json()),
@@ -83,7 +89,7 @@ app.get('/health', async (req, res) => {
       databaseTime: result.rows[0].time,
     });
   } catch (error) {
-    console.error('Database error:', error.message);
+    console.error('Database error:', error.message || error.code || error);
     res.status(500).json({
       status: 'error',
       message: 'The server is alive, but the database is not reachable.',
@@ -111,7 +117,8 @@ app.use('/products', productRoutes);
 // Everything in cart.routes.js starts with /cart (logged-in users only)
 app.use('/cart', cartRoutes);
 
-// Checkout: turn my cart into an order (logged-in users only)
+// Checkout: turn my cart into an order (logged-in users only).
+// "idempotent" makes a repeated request (same Idempotency-Key) safe.
 app.post('/checkout', authenticate, idempotent, checkout);
 
 // Everything in orders.routes.js starts with /orders (logged-in users only)
@@ -122,7 +129,7 @@ app.use('/payments', paymentRoutes);
 
 // Safety net 1: no route matched, so answer with JSON instead of an HTML page
 app.use((req, res) => {
-  res.status(404).json({ message: 'Route not found.' });
+  sendError(res, 'ROUTE_NOT_FOUND', 'Route not found.');
 });
 
 // Safety net 2: something threw an error and nobody caught it.
@@ -130,18 +137,16 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   // Broken JSON in the request body, for example a missing quote
   if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({ message: 'The request body is not valid JSON.' });
+    return sendError(res, 'INVALID_JSON', 'The request body is not valid JSON.');
   }
 
   // A body bigger than our 10 KB limit
   if (err.type === 'entity.too.large') {
-    return res.status(413).json({ message: 'The request body is too large.' });
+    return sendError(res, 'BODY_TOO_LARGE', 'The request body is too large.');
   }
 
   console.error('Unexpected error:', err.message);
-  res
-    .status(500)
-    .json({ message: 'Something went wrong. Please try again later.' });
+  return sendError(res, 'INTERNAL_ERROR', 'Something went wrong. Please try again later.');
 });
 
 module.exports = app;

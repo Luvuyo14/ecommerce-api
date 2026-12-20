@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
+const { sendError } = require('../utils/errors');
 
 // How many times bcrypt "scrambles" the password.
 // More rounds = harder to crack, but slower. 10 is the standard choice.
@@ -14,6 +15,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // (Otherwise an attacker could measure the speed to find which emails exist.)
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', SALT_ROUNDS);
 
+const SERVER_PROBLEM = 'Something went wrong. Please try again later.';
+
 async function signup(req, res) {
   try {
     // Take the email and password out of the request.
@@ -22,22 +25,22 @@ async function signup(req, res) {
 
     // 1. Check the email
     if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-      return res
-        .status(400)
-        .json({ message: 'Please send a valid email address.' });
+      return sendError(res, 'INVALID_EMAIL', 'Please send a valid email address.', {
+        field: 'email',
+      });
     }
 
     // 2. Check the password (bcrypt only reads the first 72 characters,
     //    so we set a maximum to avoid surprises)
     if (typeof password !== 'string' || password.length < 8) {
-      return res
-        .status(400)
-        .json({ message: 'Password must be at least 8 characters long.' });
+      return sendError(res, 'PASSWORD_TOO_SHORT', 'Password must be at least 8 characters long.', {
+        field: 'password',
+      });
     }
     if (password.length > 72) {
-      return res
-        .status(400)
-        .json({ message: 'Password must be 72 characters or fewer.' });
+      return sendError(res, 'PASSWORD_TOO_LONG', 'Password must be 72 characters or fewer.', {
+        field: 'password',
+      });
     }
 
     // 3. Tidy the email: remove spaces and use lowercase,
@@ -64,15 +67,13 @@ async function signup(req, res) {
   } catch (error) {
     // 23505 is PostgreSQL's code for "this value must be unique, but it already exists"
     if (error.code === '23505') {
-      return res
-        .status(409)
-        .json({ message: 'An account with this email already exists.' });
+      return sendError(res, 'EMAIL_TAKEN', 'An account with this email already exists.', {
+        field: 'email',
+      });
     }
 
     console.error('Signup error:', error.message);
-    return res
-      .status(500)
-      .json({ message: 'Something went wrong. Please try again later.' });
+    return sendError(res, 'INTERNAL_ERROR', SERVER_PROBLEM);
   }
 }
 
@@ -82,9 +83,7 @@ async function login(req, res) {
 
     // 1. Both must be text. If not, the request is badly made.
     if (typeof email !== 'string' || typeof password !== 'string') {
-      return res
-        .status(400)
-        .json({ message: 'Please send both email and password.' });
+      return sendError(res, 'MISSING_CREDENTIALS', 'Please send both email and password.');
     }
 
     // 2. Look for the user (same tidy-up as signup)
@@ -102,12 +101,10 @@ async function login(req, res) {
       user ? user.password_hash : DUMMY_HASH
     );
 
-    // 4. One vague message for BOTH "no such email" and "wrong password".
-    //    This way attackers cannot find out which emails have accounts.
+    // 4. One vague answer for BOTH "no such email" and "wrong password", and NO "field".
+    //    Naming a field would tell attackers which emails have accounts.
     if (!user || !passwordIsCorrect) {
-      return res
-        .status(401)
-        .json({ message: 'Invalid email or password.' });
+      return sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
 
     // 5. Make the wristband (JWT).
@@ -126,9 +123,7 @@ async function login(req, res) {
     });
   } catch (error) {
     console.error('Login error:', error.message);
-    return res
-      .status(500)
-      .json({ message: 'Something went wrong. Please try again later.' });
+    return sendError(res, 'INTERNAL_ERROR', SERVER_PROBLEM);
   }
 }
 
