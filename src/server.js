@@ -30,7 +30,7 @@ if (!paystackKey) {
 const app = require('./app');
 const pool = require('./config/db');
 const { ORDER_EXPIRY_MINUTES } = require('./config/orders');
-const { startExpiryJob } = require('./jobs/expire-orders');
+const { startExpiryJob } = require('./Jobs/expire-orders');
 
 const PORT = process.env.PORT || 3000;
 
