@@ -3,7 +3,7 @@
 // Amounts are always in cents (the smallest unit): 24999 means 249.99.
 
 // ---------- small builders, so we do not repeat ourselves ----------
-
+const { ERROR_CODES } = require('../src/utils/errors');
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const param = (name) => ({ $ref: `#/components/parameters/${name}` });
 
@@ -549,7 +549,7 @@ const paths = {
 
 const failureAnswer = (description) => ({
   description,
-  content: jsonContent(ref('Message')),
+  content: jsonContent(ref('Error')),
 });
 
 const countAndTotal = object({ count: int, total_cents: int });
@@ -628,6 +628,26 @@ const components = {
 
   schemas: {
     Message: object({ message: text }),
+        Error: object(
+      {
+        code: {
+          type: 'string',
+          enum: Object.keys(ERROR_CODES),
+          description: 'A stable name for the problem, for programs to rely on. It never changes.',
+        },
+        message: { type: 'string', description: 'A sentence for people. It may be reworded at any time.' },
+        field: {
+          type: 'string',
+          description: 'When the problem belongs to one input, its name (for example email).',
+        },
+        problems: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'A list of problems, for example the cart items that cannot be bought.',
+        },
+      },
+      ['code', 'message']
+    ),
     Pagination: object({ page: int, limit: int, total: int, totalPages: int }),
     Credentials: object(
       { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8, maxLength: 72 } },
