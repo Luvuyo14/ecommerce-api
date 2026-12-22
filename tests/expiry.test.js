@@ -12,7 +12,7 @@ const {
   closeDatabase,
 } = require('./helpers');
 const { expireStaleOrders } = require('../src/services/expiry');
-const { startExpiryJob } = require('../src/jobs/expire-orders');
+const { startExpiryJob } = require('../src/Jobs/expire-orders');
 const { settlePayment } = require('../src/services/payments');
 const { ORDER_EXPIRY_MINUTES, PAYMENT_GRACE_MINUTES } = require('../src/config/orders');
 
