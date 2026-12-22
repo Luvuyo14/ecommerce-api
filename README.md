@@ -132,6 +132,19 @@ tests/       automated tests
 - **Soft delete:** removing a product only hides it, so old orders can still refer to it.
 - **Safety nets:** rate limits (strict for logins and signups), security headers, a CORS allow-list, a 10 KB body limit and JSON error answers.
 
+## Errors
+
+Every error answer looks like this:
+
+```json
+{ "code": "EMAIL_TAKEN", "message": "An account with this email already exists.", "field": "email" }
+```
+
+- `code` is a stable name that programs can rely on. It never changes.
+- `message` is a sentence for people and may be reworded at any time.
+- `field` names the input a problem belongs to, when there is one.
+
+All the codes are listed in `src/utils/errors.js` and in the interactive docs at `/docs`. A test checks that the two lists match, and that every code used in the source exists.
 ## Before going live
 
 - [ ] Set `NODE_ENV=production`, and run behind HTTPS.
