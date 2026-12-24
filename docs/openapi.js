@@ -1,9 +1,11 @@
+const { ERROR_CODES } = require('../src/utils/errors');
+
 // A description of the whole API in the OpenAPI 3.0 format.
 // Swagger UI reads this and draws the interactive /docs page.
 // Amounts are always in cents (the smallest unit): 24999 means 249.99.
 
 // ---------- small builders, so we do not repeat ourselves ----------
-const { ERROR_CODES } = require('../src/utils/errors');
+
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const param = (name) => ({ $ref: `#/components/parameters/${name}` });
 
@@ -302,9 +304,10 @@ const paths = {
       summary: 'Start paying for my pending order',
       description:
         'Returns a Paystack checkout link. Open it to pay, then check the result with ' +
-        'GET /payments/verify/{reference}.',
+        'GET /payments/verify/{reference}. ' +
+        'Send an Idempotency-Key so that repeating the request cannot start a second payment.',
       access: 'user',
-      parameters: [param('Id')],
+      parameters: [param('Id'), param('IdempotencyKey')],
       success: {
         201: answer(
           'Payment started',
@@ -320,7 +323,7 @@ const paths = {
         502: answer('Paystack could not be reached', object({ message: text })),
         503: answer('Payments are not configured on this server', object({ message: text })),
       },
-      errors: [400, 404, 409],
+      errors: [400, 404, 409, 422],
     }),
   },
   '/payments/verify/{reference}': {
@@ -572,18 +575,6 @@ const components = {
       schema: { ...int, minimum: 1 },
       description: 'The id number',
     },
-
-    IdempotencyKey: {
-      name: 'Idempotency-Key',
-      in: 'header',
-      required: false,
-      schema: { type: 'string', minLength: 8, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$' },
-      description:
-        'Optional but recommended. A random value (a UUID works well) chosen for ONE intention. ' +
-        'Repeating the request with the same key gives back the same answer and does not repeat the work. ' +
-        'Keys belong to your account and are remembered for 24 hours. ' +
-        'The same key with a different request gets 422.',
-    },
     ProductId: {
       name: 'productId',
       in: 'path',
@@ -612,6 +603,17 @@ const components = {
       schema: { ...int, minimum: 1, maximum: 50, default: 10 },
       description: 'How many items per page (never more than 50)',
     },
+    IdempotencyKey: {
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: false,
+      schema: { type: 'string', minLength: 8, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$' },
+      description:
+        'Optional but recommended. A random value (a UUID works well) chosen for ONE intention. ' +
+        'Repeating the request with the same key gives back the same answer and does not repeat the work. ' +
+        'Keys belong to your account and are remembered for 24 hours. ' +
+        'The same key with a different request gets 422.',
+    },
   },
 
   responses: {
@@ -620,15 +622,18 @@ const components = {
     Forbidden: failureAnswer('Logged in, but this door is for admins only.'),
     NotFound: failureAnswer('That does not exist (or it is not yours).'),
     Conflict: failureAnswer('The request is fine, but it would break a rule, for example stock.'),
+    Unprocessable: failureAnswer(
+      'The request was understood but cannot be done, for example an Idempotency-Key that was already used for a different request.'
+    ),
     TooManyRequests: failureAnswer('Too many requests from this address. Wait and try again.'),
     ServerError: failureAnswer('Something went wrong on our side.'),
-    Unprocessable: failureAnswer('The request was understood but cannot be done, for example an Idempotency-Key that was already used for a different request.'),
-
   },
 
   schemas: {
     Message: object({ message: text }),
-        Error: object(
+
+    // Every error answer looks like this. The codes come from the same list the API uses.
+    Error: object(
       {
         code: {
           type: 'string',
@@ -648,6 +653,7 @@ const components = {
       },
       ['code', 'message']
     ),
+
     Pagination: object({ page: int, limit: int, total: int, totalPages: int }),
     Credentials: object(
       { email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 8, maxLength: 72 } },
@@ -695,7 +701,7 @@ const components = {
       quantity: int,
       line_total_cents: int,
     }),
-        Order: object({
+    Order: object({
       id: int,
       status: orderStatus,
       total_cents: int,
@@ -801,6 +807,10 @@ module.exports = {
       'doors work.',
       '',
       '**Amounts are in cents** (the smallest unit): 24999 means 249.99.',
+      '',
+      '**Errors** always look like `{ "code": "EMAIL_TAKEN", "message": "...", "field": "email" }`.',
+      'Programs should rely on `code`, which never changes. `message` is for people and may be reworded.',
+      '`field` names the input a problem belongs to, when there is one.',
     ].join('\n'),
   },
   servers: [{ url: '/', description: 'This server' }],
